@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>project tracker</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    #login-screen {
+      position: fixed; inset: 0; background: #111110;
+      display: flex; align-items: center; justify-content: center; z-index: 9999;
+    }
+    #login-box {
+      background: #1c1c1a; border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 12px; padding: 2rem 2.5rem; width: 320px;
+      display: flex; flex-direction: column; gap: 14px;
+    }
+    #login-box h2 { font-family: 'Inter', sans-serif; font-size: 16px; font-weight: 600; color: #f0f0ec; }
+    #login-box p  { font-family: 'Inter', sans-serif; font-size: 13px; color: #606060; }
+    #login-box input {
+      width: 100%; padding: 9px 12px; border-radius: 6px;
+      border: 1px solid rgba(255,255,255,0.12); background: #111110;
+      color: #f0f0ec; font-family: 'Inter', sans-serif; font-size: 14px; outline: none;
+    }
+    #login-box input:focus { border-color: rgba(255,255,255,0.3); }
+    #login-btn {
+      width: 100%; padding: 9px 0; border-radius: 6px; border: none;
+      background: #534AB7; color: #fff; font-family: 'Inter', sans-serif;
+      font-size: 14px; font-weight: 500; cursor: pointer;
+    }
+    #login-btn:hover { background: #3C3489; }
+    #login-error { font-family: 'Inter', sans-serif; font-size: 12px; color: #F09595; display: none; }
+
+    :root {
+      --bg: #f9f9f8;
+      --surface: #ffffff;
+      --border: rgba(0,0,0,0.08);
+      --border-med: rgba(0,0,0,0.14);
+      --text: #1a1a18;
+      --text-2: #5a5a56;
+      --text-3: #9a9a94;
+      --live: #3B6D11; --live-bg: #EAF3DE;
+      --active: #3C3489; --active-bg: #EEEDFE;
+      --precode: #633806; --precode-bg: #FAEEDA;
+      --stalled: #791F1F; --stalled-bg: #FCEBEB;
+      --mono: 'JetBrains Mono', monospace;
+      --sans: 'Inter', system-ui, sans-serif;
+      --radius: 10px;
+      --radius-sm: 6px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #111110;
+        --surface: #1c1c1a;
+        --border: rgba(255,255,255,0.08);
+        --border-med: rgba(255,255,255,0.14);
+        --text: #f0f0ec;
+        --text-2: #a0a09a;
+        --text-3: #606060;
+        --live: #9FE1CB; --live-bg: #04342C;
+        --active: #AFA9EC; --active-bg: #26215C;
+        --precode: #FAC775; --precode-bg: #412402;
+        --stalled: #F09595; --stalled-bg: #501313;
+      }
+    }
+
+    body {
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 2rem 1rem 4rem;
+    }
+
+    .page { max-width: 900px; margin: 0 auto; }
+
+    .header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-bottom: 1.25rem; flex-wrap: wrap; }
+    .header-left h1 { font-size: 22px; font-weight: 600; letter-spacing: -0.3px; }
+    .header-left p { font-size: 14px; color: var(--text-2); margin-top: 4px; }
+    .header-right { display: flex; gap: 8px; flex-wrap: wrap; }
+    .metric { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 16px; text-align: center; }
+    .metric-n { font-size: 20px; font-weight: 600; line-height: 1.2; }
+    .metric-l { font-size: 11px; color: var(--text-3); margin-top: 2px; }
+
+    /* KPI Strip */
+    .kpi-strip { display: flex; align-items: center; flex-wrap: wrap; row-gap: 6px; margin-bottom: 1.25rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 16px; }
+    .kpi-stat { display: flex; align-items: baseline; gap: 5px; padding: 0 14px; }
+    .kpi-stat:first-child { padding-left: 0; }
+    .kpi-icon { font-size: 12px; }
+    .kpi-value { font-size: 15px; font-weight: 600; color: var(--text); }
+    .kpi-label { font-size: 12px; color: var(--text-3); }
+    .kpi-sep { font-size: 14px; color: var(--border-med); user-select: none; }
+
+    .motivebar { background: var(--surface); border: 1px solid var(--border); border-left: 3px solid #BA7517; border-radius: var(--radius-sm); padding: 10px 14px; margin-bottom: 1.5rem; font-size: 13px; color: var(--text-2); line-height: 1.6; }
+    .motivebar b { color: var(--text); font-weight: 500; }
+
+    .filters { display: flex; gap: 6px; margin-bottom: 1.25rem; flex-wrap: wrap; }
+    .filter { font-size: 12px; padding: 5px 12px; border-radius: 99px; border: 1px solid var(--border-med); background: transparent; color: var(--text-2); cursor: pointer; font-family: var(--sans); transition: all 0.1s; }
+    .filter:hover { border-color: var(--text-3); }
+    .filter.on { background: var(--surface); border-color: var(--text); color: var(--text); font-weight: 500; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem 1.1rem; display: flex; flex-direction: column; gap: 9px; transition: border-color 0.15s, box-shadow 0.15s; }
+    .card:hover { border-color: var(--border-med); box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+    .card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+    .card-name { font-size: 14px; font-weight: 600; line-height: 1.3; }
+    .badge { font-size: 10px; font-weight: 500; padding: 2px 8px; border-radius: 99px; white-space: nowrap; flex-shrink: 0; }
+    .s-live    { background: var(--live-bg);    color: var(--live);    }
+    .s-active  { background: var(--active-bg);  color: var(--active);  }
+    .s-precode { background: var(--precode-bg); color: var(--precode); }
+    .s-stalled { background: var(--stalled-bg); color: var(--stalled); }
+    .card-why { font-size: 13px; color: var(--text-2); line-height: 1.55; flex: 1; }
+    .progress-wrap { background: var(--bg); border-radius: 99px; height: 4px; overflow: hidden; }
+    .progress-bar  { height: 4px; border-radius: 99px; transition: width 0.5s cubic-bezier(.4,0,.2,1); }
+    .card-meta { display: flex; align-items: center; justify-content: space-between; }
+    .card-lang { font-family: var(--mono); font-size: 11px; color: var(--text-3); }
+    .card-pushed { font-size: 11px; color: var(--text-3); }
+    .card-divider { border: none; border-top: 1px solid var(--border); margin: 0; }
+    .card-btn { font-size: 12px; font-family: var(--sans); font-weight: 500; padding: 6px 0; border-radius: var(--radius-sm); border: 1px solid var(--border-med); background: transparent; color: var(--text-2); cursor: pointer; transition: all 0.1s; flex: 1; }
+    .card-btn:hover { background: var(--bg); color: var(--text); border-color: var(--text-3); }
+    .card-ai-btn { font-size: 12px; font-family: var(--sans); font-weight: 500; padding: 6px 0; border-radius: var(--radius-sm); border: none; background: #534AB7; color: #fff; cursor: pointer; transition: background 0.1s; flex: 1; }
+    .card-ai-btn:hover { background: #3C3489; }
+    .card-age { font-size: 11px; color: var(--text-3); }
+    .card-actions { display: flex; gap: 6px; }
+    .card-more-wrap { position: relative; }
+    .card-more-btn { font-size: 12px; font-family: var(--sans); font-weight: 500; padding: 6px 10px; border-radius: var(--radius-sm); border: 1px solid var(--border-med); background: transparent; color: var(--text-2); cursor: pointer; transition: all 0.1s; white-space: nowrap; }
+    .card-more-btn:hover { background: var(--bg); color: var(--text); }
+    .card-dropdown { position: absolute; bottom: calc(100% + 6px); right: 0; background: var(--surface); border: 1px solid var(--border-med); border-radius: var(--radius); min-width: 200px; overflow: hidden; box-shadow: 0 4px 16px rgba(0,0,0,0.12); display: none; z-index: 50; }
+    .card-dropdown.open { display: block; }
+    .card-dropdown button { display: block; width: 100%; text-align: left; padding: 9px 14px; font-size: 13px; font-family: var(--sans); background: transparent; border: none; color: var(--text-2); cursor: pointer; border-bottom: 1px solid var(--border); }
+    .card-dropdown button:last-child { border-bottom: none; }
+    .card-dropdown button:hover { background: var(--bg); color: var(--text); }
+
+    /* Language Bar */
+    .lang-bar-wrap { margin-top: 2rem; }
+    .lang-bar-title { font-size: 11px; font-weight: 600; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 8px; }
+    .lang-bar-track { display: flex; height: 6px; border-radius: 99px; overflow: hidden; }
+    .lang-seg { transition: opacity 0.15s; cursor: default; }
+    .lang-seg + .lang-seg { margin-left: 2px; }
+    .lang-seg:hover { opacity: 0.7; }
+    .lang-legend { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 10px; }
+    .lang-item { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--text-2); }
+    .lang-dot { width: 8px; height: 8px; border-radius: 99px; flex-shrink: 0; }
+    .lang-count { color: var(--text-3); font-size: 11px; }
+
+    #toast { position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%) translateY(20px); background: #1a1a18; color: #f0f0ec; font-size: 13px; padding: 10px 20px; border-radius: 99px; opacity: 0; pointer-events: none; transition: all 0.2s; z-index: 999; white-space: nowrap; }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    .footer { margin-top: 3rem; text-align: center; font-size: 12px; color: var(--text-3); }
+    .footer a { color: var(--text-3); text-decoration: none; }
+    .footer a:hover { color: var(--text-2); }
+
+    .empty { grid-column: 1 / -1; text-align: center; padding: 2rem; font-size: 14px; color: var(--text-3); }
+
+    .settings-btn { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 7px 12px; cursor: pointer; font-size: 13px; color: var(--text-2); font-family: var(--sans); display: flex; align-items: center; gap: 6px; transition: all 0.1s; }
+    .settings-btn:hover { border-color: var(--border-med); color: var(--text); }
+    .settings-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.4); z-index: 100; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+    .settings-overlay.open { opacity: 1; pointer-events: all; }
+    .settings-panel { position: fixed; top: 0; right: -420px; width: 400px; max-width: 95vw; height: 100vh; background: var(--surface); border-left: 1px solid var(--border); z-index: 101; overflow-y: auto; transition: right 0.25s cubic-bezier(.4,0,.2,1); display: flex; flex-direction: column; }
+    .settings-panel.open { right: 0; }
+    .sp-head { display: flex; align-items: center; justify-content: space-between; padding: 1.25rem 1.5rem; border-bottom: 1px solid var(--border); }
+    .sp-head h2 { font-size: 16px; font-weight: 600; }
+    .sp-close { background: none; border: none; cursor: pointer; font-size: 20px; color: var(--text-2); line-height: 1; }
+    .sp-body { padding: 1.5rem; display: flex; flex-direction: column; gap: 1.25rem; flex: 1; }
+    .sp-section { display: flex; flex-direction: column; gap: 10px; }
+    .sp-section-title { font-size: 11px; font-weight: 600; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.06em; }
+    .sp-divider { border: none; border-top: 1px solid var(--border); }
+    .sp-footer { padding: 1rem 1.5rem; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
+  </style>
+</head>
+<body>
+
+<div id="toast"></div>
+<div class="settings-overlay" id="settings-overlay" onclick="closeSettings()"></div>
+
+<div class="settings-panel" id="settings-panel">
+  <div class="sp-head">
+    <h2>Settings</h2>
+    <button class="sp-close" onclick="closeSettings()">×</button>
+  </div>
+  <div class="sp-body">
+    <div class="sp-section">
+      <div class="sp-section-title">How this works</div>
+      <div style="font-size:13px;color:var(--text-2);line-height:1.8;display:flex;flex-direction:column;gap:10px;">
+        <p>🔄 <b>Every hour</b> — GitHub Action wakes up and checks your settings.</p>
+        <p>📦 <b>Configurable interval</b> — fetches all your repos and updates this page. New repos appear automatically.</p>
+        <p>📧 <b>Daily digest</b> — emails you every project you haven't pushed to in N days, sorted by idle time.</p>
+        <p>🆕 <b>New repo on GitHub?</b> — it shows up here automatically. Nothing to do.</p>
+      </div>
+    </div>
+    <hr class="sp-divider" />
+    <div class="sp-section">
+      <div class="sp-section-title">Current settings</div>
+      <div id="cfg-display" style="font-size:13px;color:var(--text-2);line-height:2;">Loading…</div>
+    </div>
+    <hr class="sp-divider" />
+    <div class="sp-section">
+      <div class="sp-section-title">Change a setting</div>
+      <p style="font-size:13px;color:var(--text-2);line-height:1.7;">All settings are in one file. Click below to open it in GitHub — edit any value and click <b>Commit changes</b>.</p>
+    </div>
+  </div>
+  <div class="sp-footer">
+    <a id="cfg-edit-link" href="#" target="_blank" style="display:block;width:100%;text-align:center;padding:10px;border-radius:var(--radius-sm);background:#534AB7;color:#fff;font-size:14px;font-weight:500;text-decoration:none;">Edit settings on GitHub →</a>
+    <div style="text-align:center;font-size:11px;color:var(--text-3);margin-top:6px;">Opens github.com — sign in to your account</div>
+  </div>
+</div>
+
+<div id="login-screen">
+  <div id="login-box">
+    <h2>project tracker</h2>
+    <p>Sign in to view your projects</p>
+    <input type="text" id="login-user" placeholder="Username" autocomplete="username" />
+    <input type="password" id="login-pass" placeholder="Password" autocomplete="current-password" />
+    <span id="login-error">Incorrect username or password.</span>
+    <button id="login-btn" onclick="doLogin()">Sign in</button>
+  </div>
+</div>
+
+<div class="page">
+
+  <div class="header">
+    <div class="header-left">
+      <h1 id="header-title">projects</h1>
+      <p>Build in public. Ship one commit at a time.</p>
+    </div>
+    <div style="display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap;">
+      <div class="header-right" id="metrics"></div>
+      <button class="settings-btn" onclick="openSettings()">⚙ Settings</button>
+    </div>
+  </div>
+
+  <div id="kpi-strip" class="kpi-strip"></div>
+
+  <div class="motivebar" id="motivebar"></div>
+
+  <div class="filters" id="filters"></div>
+
+  <div class="grid" id="grid"></div>
+  <div id="lang-bar" class="lang-bar-wrap"></div>
+
+  <p class="footer">
+    Last updated <span id="updated"></span> &nbsp;·&nbsp;
+    <a id="footer-gh-link" href="https://github.com" target="_blank" rel="noopener">github.com</a>
+  </p>
+
+</div>
+<script>
+// ─────────────────────────────────────────────────────────────────────────────
+// STEP 1 — Replace YOUR_GITHUB_USERNAME with your actual GitHub username
+// ─────────────────────────────────────────────────────────────────────────────
+const GITHUB_USERNAME = "YOUR_GITHUB_USERNAME";
+
+// ─────────────────────────────────────────────────────────────────────────────
+// STEP 2 — Set your login credentials (this is client-side, keep it simple)
+// ─────────────────────────────────────────────────────────────────────────────
+const LOGIN_USER = "admin";
+const LOGIN_PASS = "changeme";
+
+// ─────────────────────────────────────────────────────────────────────────────
+// STEP 3 — Describe your projects. Repos not listed here show as "New".
+//   status options: "live" | "active" | "precode" | "stalled"
+//   progress: 0–100 (shown as a bar on the card)
+//   live: optional URL if the project is deployed somewhere
+// ─────────────────────────────────────────────────────────────────────────────
+const META = {
+  // "my-app":     { status:"active",  why:"What this project does and why it matters.", progress:40 },
+  // "my-website": { status:"live",    why:"My personal site.", progress:95, live:"https://mysite.com" },
+  // "old-idea":   { status:"stalled", why:"Cool idea, haven't touched it in months.", progress:15 },
+  // "new-thing":  { status:"precode", why:"Planning phase — haven't written code yet.", progress:5 },
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// STEP 4 — Optionally customize your motivational messages
+// ─────────────────────────────────────────────────────────────────────────────
+const MOTIVES = [
+  "Every project here started as an idea. <b>Keep going.</b>",
+  "<b>One project at a time.</b> Pick the one that excites you most right now and move it one step forward.",
+  "The tracker exists so nothing gets forgotten. <b>You built all of this.</b> Now let's finish it.",
+  "Even one commit counts. <b>What's the smallest thing you can do today?</b>",
+];
+
+// ── internals — no need to edit below ────────────────────────────────────────
+
+const REPOS_JSON = `https://raw.githubusercontent.com/${GITHUB_USERNAME}/project-tracker/main/repos.json`;
+const CONFIG_EDIT_LINK = `https://github.com/${GITHUB_USERNAME}/project-tracker/edit/main/config.json`;
+
+document.getElementById("header-title").textContent = `${GITHUB_USERNAME} / projects`;
+document.getElementById("footer-gh-link").href = `https://github.com/${GITHUB_USERNAME}`;
+document.getElementById("footer-gh-link").textContent = `github.com/${GITHUB_USERNAME}`;
+document.getElementById("cfg-edit-link").href = CONFIG_EDIT_LINK;
+
+const STATUS_COLOR = { live:"#1D9E75", active:"#534AB7", precode:"#BA7517", stalled:"#A32D2D", new:"#5F5E5A" };
+const STATUS_LABEL = { live:"Live ✓", active:"Building", precode:"Pre-code", stalled:"Stalled", new:"New" };
+const STATUS_CLASS = { live:"s-live", active:"s-active", precode:"s-precode", stalled:"s-stalled", new:"s-stalled" };
+
+const LANG_COLORS = {
+  TypeScript:'#3178c6', JavaScript:'#f7c948', Python:'#3572A5',
+  HTML:'#e44b23', 'C++':'#f34b7d', Dart:'#00B4AB',
+  CSS:'#563d7c', Shell:'#89e051', Vue:'#41b883', Ruby:'#cc342d',
+};
+
+const PROMPTS = {
+  continue: p => `Let's continue building "${p.name}". What it does: ${p.why} Language: ${p.lang}. Last pushed: ${p.pushed ? fmtDate(p.pushed) : "unknown"}. What is the smartest next step I should take today?`,
+  unstick:  p => `My project "${p.name}" has been stalled. It's supposed to: ${p.why} Last pushed: ${p.pushed ? fmtDate(p.pushed) : "a long time ago"}. What is the ONE smallest thing I can do right now to get it moving again?`,
+  mvp:      p => `Strip "${p.name}" down to its absolute minimum shippable version. It does: ${p.why} What are the 3 features that MUST be in the MVP and what should I cut?`,
+  start:    p => `Help me start coding "${p.name}". Concept: ${p.why} Stack: ${p.lang !== "—" ? p.lang : "not decided yet"}. Give me the first 3 files to create to get an MVP running.`,
+  improve:  p => `My project "${p.name}" is live. It does: ${p.why} What features or improvements would make the biggest difference for users right now?`,
+  readme:   p => `Write a clean README.md for my project "${p.name}". What it does: ${p.why} Language: ${p.lang}. Keep it short, clear, and useful for someone discovering it for the first time.`,
+  pitch:    p => `Write a one-line Twitter/ProductHunt pitch for "${p.name}". What it does: ${p.why} Make it punchy, clear, and interesting to builders and makers.`,
+  plan:     p => `I just created a new repo called "${p.name}". ${p.why ? "Description: " + p.why : ""} Help me define what this project should do, who it's for, and what to build first.`,
+  debug:    p => `I am stuck on a bug in "${p.name}". It does: ${p.why} Language: ${p.lang}. [Describe your bug here]. Help me debug it step by step.`,
+};
+
+const PRIMARY_AI = {
+  live:    { key:"improve",  label:"Improve ↗" },
+  active:  { key:"continue", label:"Continue ↗" },
+  precode: { key:"start",    label:"Start building ↗" },
+  stalled: { key:"unstick",  label:"Unstick me ↗" },
+  new:     { key:"plan",     label:"Plan it ↗" },
+};
+
+const DROPDOWN_AI = {
+  live:    ["mvp","readme","pitch","debug"],
+  active:  ["mvp","readme","pitch","debug"],
+  precode: ["mvp","pitch","readme"],
+  stalled: ["mvp","readme","pitch","debug"],
+  new:     ["mvp","readme","pitch"],
+};
+
+const DROPDOWN_LABELS = {
+  mvp:"What is my MVP? ↗", readme:"Write README ↗", pitch:"Write a pitch ↗", debug:"Help me debug ↗", plan:"Plan it ↗",
+};
+
+let PROJECTS = [];
+let currentFilter = "all";
+let currentSort = "pushed";
+
+function fmtDate(iso) {
+  if (!iso) return "—";
+  return new Date(iso).toLocaleDateString("en-GB", { day:"numeric", month:"short", year:"numeric" });
+}
+
+function projectAge(createdIso) {
+  if (!createdIso) return null;
+  const days = Math.floor((new Date() - new Date(createdIso)) / 86400000);
+  if (days < 7)   return days + "d old";
+  if (days < 30)  return Math.floor(days / 7) + "w old";
+  if (days < 365) return Math.floor(days / 30) + "mo old";
+  return (days / 365).toFixed(1) + "yr old";
+}
+
+let toastTimer;
+function copyPrompt(prompt) {
+  navigator.clipboard.writeText(prompt).then(() => {
+    const t = document.getElementById("toast");
+    t.textContent = "Prompt copied — paste into Claude ✓";
+    t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove("show"), 2500);
+  });
+  document.querySelectorAll(".card-dropdown.open").forEach(d => d.classList.remove("open"));
+}
+
+function toggleDropdown(e, btn) {
+  e.stopPropagation();
+  const dropdown = btn.closest(".card-more-wrap")
+    ? btn.closest(".card-more-wrap").querySelector(".card-dropdown")
+    : btn.closest(".card-dropdown");
+  if (!dropdown) return;
+  const isOpen = dropdown.classList.contains("open");
+  document.querySelectorAll(".card-dropdown.open").forEach(d => d.classList.remove("open"));
+  if (!isOpen) dropdown.classList.add("open");
+}
+
+document.addEventListener("click", () => {
+  document.querySelectorAll(".card-dropdown.open").forEach(d => d.classList.remove("open"));
+});
+
+function mergeData(ghRepos) {
+  const skip = new Set(["project-tracker"]);
+  return ghRepos
+    .filter(r => !skip.has(r.name))
+    .map(r => {
+      const m = META[r.name] || {};
+      return {
+        name:     r.name,
+        status:   m.status || "new",
+        why:      m.why || (r.description || "New repo — no description yet."),
+        progress: m.progress || 0,
+        color:    STATUS_COLOR[m.status || "new"],
+        lang:     r.language || "—",
+        created:  r.created_at || null,
+        pushed:   r.pushed_at,
+        url:      r.url,
+        live:     m.live || (r.homepage || null),
+      };
+    });
+}
+
+function sorted(list) {
+  return [...list].sort((a, b) => {
+    if (currentSort === "pushed")   return (b.pushed || "").localeCompare(a.pushed || "");
+    if (currentSort === "progress") return b.progress - a.progress;
+    if (currentSort === "name")     return a.name.localeCompare(b.name);
+    if (currentSort === "status") {
+      const order = { live:0, active:1, precode:2, stalled:3, new:4 };
+      return (order[a.status] ?? 5) - (order[b.status] ?? 5);
+    }
+    return 0;
+  });
+}
+
+function counts() {
+  return {
+    total:   PROJECTS.length,
+    live:    PROJECTS.filter(p => p.status === "live").length,
+    active:  PROJECTS.filter(p => p.status === "active").length,
+    precode: PROJECTS.filter(p => p.status === "precode").length,
+    stalled: PROJECTS.filter(p => p.status === "stalled").length,
+    new:     PROJECTS.filter(p => p.status === "new").length,
+  };
+}
+
+function renderMetrics() {
+  const c = counts();
+  document.getElementById("metrics").innerHTML = [
+    [c.total,   "total",    ""],
+    [c.live,    "live",     "color:#1D9E75"],
+    [c.active,  "building", "color:#534AB7"],
+    [c.precode, "pre-code", "color:#BA7517"],
+    [c.stalled, "stalled",  "color:#A32D2D"],
+    [c.new,     "new",      "color:#5F5E5A"],
+  ].map(([n,l,s]) => `<div class="metric"><div class="metric-n" style="${s}">${n}</div><div class="metric-l">${l}</div></div>`).join("");
+}
+
+function renderMotivebar() {
+  document.getElementById("motivebar").innerHTML = MOTIVES[Math.floor(Math.random() * MOTIVES.length)];
+}
+
+function renderFilters() {
+  const c = counts();
+  const filters = [
+    ["all",     `All (${c.total})`],
+    ["live",    `Live (${c.live})`],
+    ["active",  `Building (${c.active})`],
+    ["precode", `Pre-code (${c.precode})`],
+    ["stalled", `Stalled (${c.stalled})`],
+    ["new",     `New (${c.new})`],
+  ];
+  const sorts = [
+    ["pushed",   "Last pushed"],
+    ["progress", "Progress"],
+    ["name",     "Name A–Z"],
+    ["status",   "Status"],
+  ];
+  document.getElementById("filters").innerHTML =
+    filters.map(([v,l]) => `<button class="filter${currentFilter===v?" on":""}" onclick="setFilter('${v}')">${l}</button>`).join("") +
+    `<span style="margin-left:8px;font-size:12px;color:var(--text-3)">Sort:</span>` +
+    sorts.map(([v,l]) => `<button class="filter${currentSort===v?" on":""}" onclick="setSort('${v}')">${l}</button>`).join("");
+}
+
+function setFilter(v) { currentFilter = v; renderFilters(); renderGrid(); }
+function setSort(v)   { currentSort = v;   renderFilters(); renderGrid(); }
+
+function renderGrid() {
+  let list = currentFilter === "all" ? PROJECTS : PROJECTS.filter(p => p.status === currentFilter);
+  list = sorted(list);
+  if (!list.length) { document.getElementById("grid").innerHTML = `<p class="empty">No projects here.</p>`; return; }
+  document.getElementById("grid").innerHTML = list.map(p => {
+    const ghBtn = p.live
+      ? `<button class="card-btn" onclick="window.open('${p.live}','_blank')">Live site ↗</button>`
+      : p.url
+      ? `<button class="card-btn" onclick="window.open('${p.url}','_blank')">GitHub ↗</button>`
+      : `<button class="card-btn" style="opacity:0.4;cursor:default">No repo</button>`;
+    const status  = p.status || "new";
+    const primary = PRIMARY_AI[status] || PRIMARY_AI.new;
+    const primPrmt = PROMPTS[primary.key](p);
+    const dropKeys = DROPDOWN_AI[status] || [];
+    const dropHtml = dropKeys.map(k => {
+      const dp = PROMPTS[k](p).replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+      return `<button onclick="copyPrompt('${dp}');toggleDropdown(event,this)">${DROPDOWN_LABELS[k]}</button>`;
+    }).join("");
+    const age = projectAge(p.created);
+    const esc = primPrmt.replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+    return `
+      <div class="card">
+        <div class="card-top">
+          <span class="card-name">${p.name}</span>
+          <span class="badge ${STATUS_CLASS[p.status]}">${STATUS_LABEL[p.status]}</span>
+        </div>
+        <p class="card-why">${p.why}</p>
+        <div class="progress-wrap"><div class="progress-bar" style="width:${p.progress}%;background:${p.color}"></div></div>
+        <div class="card-meta">
+          <span class="card-lang">${p.lang}${age ? ' · <span class="card-age">' + age + '</span>' : ''}</span>
+          <span class="card-pushed">${p.pushed ? "pushed " + fmtDate(p.pushed) : "not started"}</span>
+        </div>
+        <hr class="card-divider" />
+        <div class="card-actions">
+          ${ghBtn}
+          <button class="card-ai-btn" data-prompt="${esc}" onclick="copyPrompt(this.dataset.prompt)">${primary.label}</button>
+          <div class="card-more-wrap">
+            <button class="card-more-btn" onclick="toggleDropdown(event,this)">···</button>
+            <div class="card-dropdown">${dropHtml}</div>
+          </div>
+        </div>
+      </div>`;
+  }).join("");
+}
+
+function renderKPI(projects) {
+  const today = new Date();
+  const ago30 = new Date(today - 30 * 86400000);
+  const activeMonth = projects.filter(p => p.pushed && new Date(p.pushed) >= ago30).length;
+  const langs = new Set(projects.map(p => p.lang).filter(l => l && l !== '—'));
+  const pushed = projects.filter(p => p.pushed);
+  const avgIdle = pushed.length
+    ? Math.round(pushed.reduce((s, p) => s + (today - new Date(p.pushed)) / 86400000, 0) / pushed.length)
+    : 0;
+  const neglected = [...pushed].sort((a, b) => a.pushed.localeCompare(b.pushed))[0];
+  const neglectedDays = neglected ? Math.floor((today - new Date(neglected.pushed)) / 86400000) : 0;
+  const stats = [
+    { icon:'🗓', value: activeMonth,    label:'active this month' },
+    { icon:'🌐', value: langs.size,     label:'languages' },
+    { icon:'⏱',  value: avgIdle + 'd',  label:'avg idle' },
+    neglected ? { icon:'😴', value: neglected.name, label:`longest idle (${neglectedDays}d)` } : null,
+  ].filter(Boolean);
+  document.getElementById('kpi-strip').innerHTML = stats.map((s, i) =>
+    (i > 0 ? '<span class="kpi-sep">·</span>' : '') +
+    `<div class="kpi-stat"><span class="kpi-icon">${s.icon}</span><span class="kpi-value">${s.value}</span><span class="kpi-label">${s.label}</span></div>`
+  ).join('');
+}
+
+function renderLangBar(projects) {
+  const counts = {};
+  projects.forEach(p => { if (p.lang && p.lang !== '—') counts[p.lang] = (counts[p.lang] || 0) + 1; });
+  const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  if (!sorted.length) return;
+  const total = sorted.reduce((s, [, c]) => s + c, 0);
+  const segs = sorted.map(([lang, c]) => {
+    const pct = (c / total * 100).toFixed(1);
+    const col = LANG_COLORS[lang] || '#888888';
+    return `<div class="lang-seg" style="width:${pct}%;background:${col}" title="${lang}: ${c} repo${c > 1 ? 's' : ''}"></div>`;
+  }).join('');
+  const legend = sorted.map(([lang, c]) => {
+    const col = LANG_COLORS[lang] || '#888888';
+    return `<span class="lang-item"><span class="lang-dot" style="background:${col}"></span>${lang} <span class="lang-count">${c}</span></span>`;
+  }).join('');
+  document.getElementById('lang-bar').innerHTML =
+    `<div class="lang-bar-title">Languages</div><div class="lang-bar-track">${segs}</div><div class="lang-legend">${legend}</div>`;
+}
+
+function renderUpdated(iso) {
+  document.getElementById("updated").textContent = iso
+    ? "data from " + fmtDate(iso)
+    : new Date().toLocaleDateString("en-GB", {day:"numeric",month:"short",year:"numeric"});
+}
+
+async function init() {
+  document.getElementById("grid").innerHTML = `<p class="empty">Loading repos…</p>`;
+  try {
+    const res  = await fetch(REPOS_JSON + "?t=" + Date.now());
+    const data = await res.json();
+    if (!Array.isArray(data) || data.length === 0) throw new Error("empty");
+    PROJECTS = mergeData(data);
+    renderUpdated(data[0]?.pushed_at);
+  } catch(e) {
+    PROJECTS = Object.entries(META).map(([name, m]) => ({
+      name, ...m, color: STATUS_COLOR[m.status], lang:"—", pushed:null,
+      url:`https://github.com/${GITHUB_USERNAME}/${name}`, live: m.live || null
+    }));
+    renderUpdated(null);
+  }
+  renderMetrics();
+  renderMotivebar();
+  renderFilters();
+  renderGrid();
+  renderKPI(PROJECTS);
+  renderLangBar(PROJECTS);
+}
+
+init();
+
+const HOUR_TO_LOCAL = h => {
+  const ampm = h >= 12 ? "PM" : "AM";
+  return `${h % 12 || 12}:00 ${ampm} UTC`;
+};
+
+function openSettings() {
+  document.getElementById("settings-panel").classList.add("open");
+  document.getElementById("settings-overlay").classList.add("open");
+  fetch(`https://raw.githubusercontent.com/${GITHUB_USERNAME}/project-tracker/main/config.json?t=` + Date.now())
+    .then(r => r.json())
+    .then(cfg => {
+      const ec = cfg.email   || {};
+      const tc = cfg.tracker || {};
+      const rows = [
+        ["📧 Email to",        ec.to || "—"],
+        ["⏰ Alert after",     (ec.stale_threshold_days || 3) + " days without a push"],
+        ["🕘 Email time",      HOUR_TO_LOCAL(ec.digest_hour_utc || 2)],
+        ["📅 Frequency",       ec.digest_days || "daily"],
+        ["🔄 Repo check",      "every " + (tc.update_interval_hours || 6) + " hours"],
+      ];
+      document.getElementById("cfg-display").innerHTML =
+        rows.map(([k,v]) => `<div style="display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid var(--border);">
+          <span style="color:var(--text-3)">${k}</span>
+          <span style="font-weight:500;color:var(--text)">${v}</span>
+        </div>`).join("");
+    })
+    .catch(() => { document.getElementById("cfg-display").textContent = "Could not load settings."; });
+}
+
+function closeSettings() {
+  document.getElementById("settings-panel").classList.remove("open");
+  document.getElementById("settings-overlay").classList.remove("open");
+}
+
+(function() {
+  const KEY = 'pt_auth';
+  const screen = document.getElementById('login-screen');
+  if (localStorage.getItem(KEY) === 'ok') { screen.remove(); return; }
+  document.getElementById('login-user').addEventListener('keydown', e => { if(e.key==='Enter') doLogin(); });
+  document.getElementById('login-pass').addEventListener('keydown', e => { if(e.key==='Enter') doLogin(); });
+  window.doLogin = function() {
+    const u = document.getElementById('login-user').value.trim();
+    const p = document.getElementById('login-pass').value;
+    if (u === LOGIN_USER && p === LOGIN_PASS) {
+      localStorage.setItem(KEY, 'ok');
+      screen.remove();
+    } else {
+      document.getElementById('login-error').style.display = 'block';
+      document.getElementById('login-pass').value = '';
+    }
+  };
+})();
+</script>
+</body>
+</html>

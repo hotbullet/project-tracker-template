@@ -1,0 +1,13 @@
+{
+  "email": {
+    "to": "YOUR_EMAIL@example.com",
+    "stale_threshold_days": 3,
+    "digest_hour_utc": 2,
+    "digest_days": "daily",
+    "exclude_repos": ["project-tracker"]
+  },
+  "tracker": {
+    "url": "https://YOUR_TRACKER_URL",
+    "update_interval_hours": 6
+  }
+}
